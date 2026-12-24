@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Read Aloud</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap">
+<style>
+:root{color-scheme:light;--bg:#F6F6F4;--card:#FFFFFF;--soft:#EBEBE8;--ink:#222220;--muted:#6B6B66;--line:#DCDCD7;--accent:#55682F;--hl:#D6E2A8;--sent:#E8ECDB;--fs:21px;
+--serif:"Newsreader",Georgia,serif;--sans:"Inter",system-ui,sans-serif;padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1A1A1A;--card:#2F2F2F;--soft:#404040;--ink:#EDEDEB;--muted:#A3A39E;--line:#404040;--accent:#6F8442;--hl:#4C5A2A;--sent:#32362A}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#1A1A1A;--card:#2F2F2F;--soft:#404040;--ink:#EDEDEB;--muted:#A3A39E;--line:#404040;--accent:#6F8442;--hl:#4C5A2A;--sent:#32362A}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);-webkit-tap-highlight-color:transparent}
+button,select,textarea,input{font:inherit;color:inherit}
+button,.btn{cursor:pointer;border:0;background:none;padding:8px 12px;border-radius:9px}
+button:hover,.btn:hover{background:var(--soft)}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#edit{max-width:44rem;margin:0 auto;padding:12vh 16px 32px}
+h1{display:flex;gap:12px;justify-content:center;align-items:center;font:400 2.3rem/1.2 var(--serif);margin:0 0 28px}
+h1 svg{width:32px;height:32px;color:var(--accent);flex:none}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px}
+textarea{display:block;width:100%;height:34vh;min-height:150px;resize:vertical;padding:10px;border:0;outline:0;background:none;font-size:16px}
+.box:focus-within{border-color:var(--muted)}
+.row{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.row .primary{margin-left:auto}
+.primary,.primary:hover{background:var(--accent);color:#fff;font-weight:600}
+.meta{display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:13px;padding:10px 6px}
+.center{justify-content:center;margin-top:12px}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--bg)}
+header span{color:var(--muted);font-variant-numeric:tabular-nums}
+#bar{position:absolute;left:0;bottom:0;height:2px;width:0;background:var(--accent)}
+#text{max-width:38rem;margin:0 auto;padding:24px 22px 190px;font:400 var(--fs)/1.65 var(--serif);overflow-wrap:anywhere}
+.u{cursor:pointer;border-radius:4px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.u.on{background:var(--sent)}
+.w{background:var(--hl);border-radius:3px}
+#dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));width:min(440px,calc(100% - 20px));display:flex;align-items:center;justify-content:space-between;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:18px}
+#dock button{min-width:40px;height:44px;padding:0 8px;font-size:18px}
+#dock #play{width:52px;background:var(--accent);color:#fff}
+#rate{min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
+#veil{position:fixed;inset:0;background:#0008;z-index:20}
+#sheet{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(480px,100%);max-height:85vh;overflow:auto;z-index:21;background:var(--card);border-radius:18px 18px 0 0;padding:14px 20px calc(20px + env(safe-area-inset-bottom,0px))}
+h2{font:500 1.3rem var(--serif);margin:14px 0 4px}
+label{display:block;margin:12px 0}
+#sheet input:not([type=range],[type=checkbox]),select{display:block;width:100%;margin-top:4px;padding:9px;border:1px solid var(--line);border-radius:9px;background:var(--bg);font-size:16px}
+input[type=range]{display:block;width:100%;accent-color:var(--accent)}
+small{color:var(--muted)}
+</style>
+</head>
+<body>
+
+<main id="edit">
+  <h1><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4M7.5 6v12M12 3v18M16.5 7v10M21 10v4"/></svg>Paste and listen</h1>
+  <div class="box">
+    <textarea id="src" placeholder="Paste an article, an email, a chapter, anything." aria-label="Text to read"></textarea>
+    <div class="row">
+      <button id="paste">Paste</button>
+      <label class="btn" style="margin:0">Open file<input type="file" id="file" accept=".txt,.md,text/plain" hidden></label>
+      <button id="clear">Clear</button>
+      <button class="primary" id="go">Start reading</button>
+    </div>
+  </div>
+  <div class="meta"><span id="status" role="status"></span><span id="count"></span></div>
+  <div class="row center">
+    <button id="save">Save to sync</button>
+    <button id="load">Get latest</button>
+    <button class="more">Settings</button>
+  </div>
+  <p id="warn" hidden>This browser can’t read text aloud. Try Chrome, Edge, Safari or Firefox.</p>
+</main>
+
+<section id="read" hidden>
+  <header>
+    <button id="back">Edit text</button>
+    <span id="pos"></span>
+    <button id="done">Clear text</button>
+    <i id="bar"></i>
+  </header>
+  <article id="text"></article>
+  <nav id="dock" aria-label="Playback controls">
+    <button id="prev" aria-label="Previous line">⏮&#xFE0E;</button>
+    <button id="play" aria-label="Play">▶&#xFE0E;</button>
+    <button id="next" aria-label="Next line">⏭&#xFE0E;</button>
+    <button id="slower" aria-label="Slower">−</button><span id="rate"></span><button id="faster" aria-label="Faster">+</button>
+    <button class="more" aria-label="Settings">⚙&#xFE0E;</button>
+  </nav>
+</section>
+
+<div id="veil" hidden></div>
+<div id="sheet" role="dialog" aria-label="Settings" hidden>
+  <div class="row"><h2>Settings</h2><button class="primary" id="close">Done</button></div>
+  <label>Speed <input type="range" id="r2" min="0.5" max="3" step="0.05"></label>
+  <label>Pitch <input type="range" id="pitch" min="0.5" max="2" step="0.1"></label>
+  <label>Voice <select id="voice"></select></label>
+  <label>Text size <input type="range" id="size" min="16" max="34"></label>
+  <label>Theme <select id="theme"><option value="auto">Match my device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+  <label>Stop after <select id="sleep"><option value="0">Don’t stop</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select></label>
+  <label><input type="checkbox" id="scroll"> Keep the current line in view</label>
+  <h2>Sync between devices</h2>
+  <small>Enter these once on each device. The token stays in this browser. Never put it in your code.</small>
+  <label>Sync repository <input id="repo" placeholder="username/read-aloud-sync" autocapitalize="off" spellcheck="false"></label>
+  <label>GitHub token <input id="token" type="password" autocomplete="off"></label>
+  <button class="primary" id="connect">Connect</button> <small id="cstat" role="status"></small>
+</div>
+
+<script>
+(function(){
+const $ = s => document.querySelector(s);
+const synth = window.speechSynthesis;
+const store = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+};
+const S = Object.assign({rate:1, pitch:1, voice:'', size:21, theme:'auto', scroll:true}, store.get('reader.settings', {}));
+let units = [], idx = 0, playing = false, finished = false, unlocked = false, gen = 0, voices = [], sleepT = null, lock = null, current = null;
+const canSpeak = !!(synth && window.SpeechSynthesisUtterance);
+if(!canSpeak){ $('#warn').hidden = false; $('#go').disabled = true; }
+
+/* ---------- sync through a GitHub repo ---------- */
+let cfg = store.get('reader.sync', {repo:'', token:''});
+let synced = store.get('reader.synced', '');     // last text known to be online
+let pending = store.get('reader.pending', null); // a save or clear that hasn't gone through
+let queue = Promise.resolve();
+const status = m => $('#status').textContent = m;
+const setSynced = t => { synced = t; store.set('reader.synced', t); };
+const setPending = t => { pending = t; store.set('reader.pending', t); };
+function setBox(t){ $('#src').value = t; store.set('reader.text', t); counts(); }
+
+async function api(path, opts = {}){
+  const headers = {Accept:'application/vnd.github+json'};
+  if(cfg.token) headers.Authorization = 'Bearer ' + cfg.token;
+  const r = await fetch('https://api.github.com/repos/' + cfg.repo + path, {...opts, headers, cache:'no-store'});
+  if(!r.ok){ const e = new Error(r.status === 401 ? 'the token was rejected' : r.status === 403 ? 'GitHub refused. Check the token’s permissions' : r.status === 404 ? 'repository not found, or the token can’t access it' : 'GitHub error ' + r.status); e.code = r.status; throw e; }
+  return r.json();
+}
+async function remote(){
+  try {
+    const f = await api('/contents/text.txt');
+    const bytes = Uint8Array.from(atob(f.content.replace(/\s/g, '')), c => c.charCodeAt(0));
+    return {text:new TextDecoder().decode(bytes), sha:f.sha};
+  } catch(e){ if(e.code === 404) return {text:'', sha:undefined}; throw e; }
+}
+async function write(text, retry = true){
+  const {sha, text:old} = await remote();
+  if(old === text) return;
+  let bin = ''; new TextEncoder().encode(text).forEach(b => bin += String.fromCharCode(b));
+  try { await api('/contents/text.txt', {method:'PUT', body:JSON.stringify({message:text ? 'Save text' : 'Clear text', content:btoa(bin), sha})}); }
+  catch(e){ if(retry && (e.code === 409 || e.code === 422)) return write(text, false); throw e; }
+}
+// run sync jobs one at a time so a save and a clear can't overtake each other
+const job = fn => queue = queue.then(fn).catch(e => status('Sync failed: ' + e.message + '.'));
+function push(text){
+  if(!cfg.repo || !cfg.token) return;
+  setPending(text); status('Saving…');
+  job(async () => {
+    await write(text); setSynced(text);
+    if(pending === text) setPending(null);
+    status(text ? 'Saved. Ready on your other devices.' : 'Cleared everywhere.');
+  });
+}
+function pull(force){
+  if(!cfg.repo) { if(force) status('Set up sync in Settings first.'); return; }
+  if(pending !== null && !force) return push(pending);
+  job(async () => {
+    const before = $('#src').value;
+    const {text} = await remote();
+    if($('#src').value !== before) return; // you typed or cleared while it loaded
+    if(force || before === synced || before === text){
+      setBox(text); setSynced(text); setPending(null);
+      status(text ? 'Up to date.' : 'Nothing saved online.');
+    } else if(text !== synced) status('There’s newer text online. Press Get latest to replace yours.');
+  });
+}
+function clearAll(){ pause(); setBox(''); store.set('reader.idx', 0); status('Cleared.'); push(''); showEdit(); $('#src').focus(); }
+
+/* ---------- text splitting ---------- */
+function sentences(p){
+  if(window.Intl && Intl.Segmenter) return [...new Intl.Segmenter(undefined, {granularity:'sentence'}).segment(p)].map(x => x.segment.trim()).filter(Boolean);
+  return (p.match(/[^.!?…]+[.!?…]+["'’”)\]]*\s*|[^.!?…]+$/g) || [p]).map(x => x.trim()).filter(Boolean);
+}
+// short pieces, because some browser voices cut off long ones
+function chunk(s){
+  const out = [];
+  while(s.length > 200){
+    const head = s.slice(0, 200);
+    let i = Math.max(head.lastIndexOf(', '), head.lastIndexOf('; '), head.lastIndexOf(': ')) + 1;
+    if(i < 80) i = head.lastIndexOf(' ');
+    if(i < 1) i = 200;
+    out.push(s.slice(0, i).trim()); s = s.slice(i).trim();
+  }
+  if(s) out.push(s);
+  return out;
+}
+function build(text){
+  const box = $('#text'); box.textContent = ''; units = []; idx = 0;
+  text.split(/\n+/).map(t => t.trim()).filter(Boolean).forEach(para => {
+    const p = document.createElement('p');
+    sentences(para).flatMap(chunk).forEach(t => {
+      const el = document.createElement('span');
+      el.className = 'u'; el.textContent = t; el.dataset.i = units.length;
+      units.push({t, el}); p.append(el, ' ');
+    });
+    box.append(p);
+  });
+}
+
+/* ---------- highlighting ---------- */
+function paint(i, ci){
+  const u = units[i]; if(!u) return;
+  u.el.textContent = u.t;
+  if(ci == null) return;
+  const re = /\S+/g; re.lastIndex = ci;
+  const m = re.exec(u.t); if(!m) return;
+  const w = document.createElement('span'); w.className = 'w'; w.textContent = m[0];
+  u.el.textContent = '';
+  u.el.append(u.t.slice(0, m.index), w, u.t.slice(m.index + m[0].length));
+}
+function setActive(i, scroll = true){
+  if(units[idx]){ units[idx].el.classList.remove('on'); paint(idx); }
+  idx = Math.max(0, Math.min(units.length - 1, i)); finished = false;
+  const u = units[idx]; if(!u) return;
+  u.el.classList.add('on');
+  if(S.scroll && scroll) u.el.scrollIntoView({block:'center', behavior:'smooth'});
+  $('#pos').textContent = (idx + 1) + ' of ' + units.length;
+  $('#bar').style.width = ((idx + 1) / units.length * 100) + '%';
+  store.set('reader.idx', idx);
+}
+
+/* ---------- speech ---------- */
+function speak(i){
+  const g = ++gen; synth.cancel();
+  if(i >= units.length){ playing = false; finished = true; releaseWake(); ui(); return; }
+  setActive(i);
+  if(!/[\p{L}\p{N}]/u.test(units[i].t)){ setTimeout(() => { if(g === gen && playing) speak(i + 1); }, 0); return; }
+  setTimeout(() => {
+    if(g !== gen) return;
+    const u = current = new SpeechSynthesisUtterance(units[i].t); // keep a reference so onend still fires
+    const v = voices.find(v => v.voiceURI === S.voice);
+    if(v){ u.voice = v; u.lang = v.lang; }
+    u.rate = S.rate; u.pitch = S.pitch;
+    u.onboundary = e => { if(g === gen && (!e.name || e.name === 'word')) paint(i, e.charIndex); };
+    u.onend = () => { if(g === gen && playing) speak(i + 1); };
+    u.onerror = e => { if(g === gen && e.error !== 'canceled' && e.error !== 'interrupted'){ playing = false; ui(); } };
+    synth.speak(u);
+  }, 60);
+}
+// iPhones only allow speech that starts directly from a tap
+function unlock(){ if(unlocked || !canSpeak) return; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); unlocked = true; }
+function play(i){ if(!units.length) return; unlock(); playing = true; ui(); speak(i ?? (finished ? 0 : idx)); keepAwake(); }
+function pause(){ playing = false; gen++; if(synth) synth.cancel(); paint(idx); releaseWake(); ui(); }
+function toggle(){ playing ? pause() : play(); }
+function go(i){ i = Math.max(0, Math.min(units.length - 1, i)); if(playing) speak(i); else setActive(i); }
+async function keepAwake(){ try { if(navigator.wakeLock && !lock){ lock = await navigator.wakeLock.request('screen'); lock.onrelease = () => lock = null; if(!playing) releaseWake(); } } catch(e){} }
+function releaseWake(){ if(lock){ lock.release().catch(() => {}); lock = null; } }
+
+/* ---------- settings ---------- */
+function ui(){
+  $('#play').textContent = playing ? '⏸\uFE0E' : '▶\uFE0E';
+  $('#play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
+  $('#rate').textContent = +S.rate.toFixed(2) + '×';
+  $('#r2').value = S.rate; $('#pitch').value = S.pitch; $('#size').value = S.size;
+  $('#scroll').checked = S.scroll; $('#theme').value = S.theme;
+  document.documentElement.style.setProperty('--fs', S.size + 'px');
+  document.documentElement.dataset.theme = S.theme === 'auto' ? '' : S.theme;
+  store.set('reader.settings', S);
+  if('mediaSession' in navigator) navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
+}
+function setRate(v){ S.rate = Math.round(Math.min(3, Math.max(0.5, v)) * 100) / 100; ui(); counts(); if(playing) speak(idx); }
+function loadVoices(){
+  voices = synth.getVoices();
+  const lang = (navigator.language || 'en').slice(0, 2).toLowerCase();
+  voices.sort((a, b) => (b.lang.toLowerCase().startsWith(lang) - a.lang.toLowerCase().startsWith(lang)) || a.name.localeCompare(b.name));
+  const sel = $('#voice'); sel.textContent = ''; sel.add(new Option('Device default', ''));
+  voices.forEach(v => sel.add(new Option(v.name + ' (' + v.lang + ')', v.voiceURI)));
+  sel.value = voices.some(v => v.voiceURI === S.voice) ? S.voice : '';
+}
+if(canSpeak){ loadVoices(); synth.onvoiceschanged = loadVoices; }
+
+/* ---------- views ---------- */
+function showEdit(){ $('#read').hidden = true; $('#edit').hidden = false; }
+function counts(){ const n = ($('#src').value.trim().match(/\S+/g) || []).length; $('#count').textContent = n ? n + ' words, about ' + Math.max(1, Math.round(n / 160 / S.rate)) + ' min' : ''; }
+function start(){
+  const text = $('#src').value.trim();
+  if(!text){ $('#src').focus(); return; }
+  const saved = store.get('reader.last', '') === text ? store.get('reader.idx', 0) : 0;
+  store.set('reader.last', text);
+  if($('#src').value !== synced) push($('#src').value);
+  build(text);
+  $('#edit').hidden = true; $('#read').hidden = false;
+  window.scrollTo(0, 0);
+  setActive(saved, saved > 0);
+  play();
+}
+
+$('#src').value = store.get('reader.text', ''); counts();
+$('#src').oninput = () => { store.set('reader.text', $('#src').value); counts(); };
+$('#go').onclick = start;
+$('#back').onclick = () => { pause(); showEdit(); };
+$('#clear').onclick = $('#done').onclick = clearAll;
+$('#save').onclick = () => cfg.repo && cfg.token ? push($('#src').value) : status('Add a repository and token in Settings first.');
+$('#load').onclick = () => pull(true);
+$('#paste').onclick = async () => {
+  try { setBox(await navigator.clipboard.readText()); }
+  catch(e){ $('#src').focus(); status('Clipboard is blocked. Paste into the box instead.'); }
+};
+$('#file').onchange = e => { const f = e.target.files[0]; if(f) f.text().then(setBox); e.target.value = ''; };
+$('#play').onclick = toggle;
+$('#prev').onclick = () => go(idx - 1);
+$('#next').onclick = () => go(idx + 1);
+$('#slower').onclick = () => setRate(S.rate - 0.25);
+$('#faster').onclick = () => setRate(S.rate + 0.25);
+$('#text').onclick = e => { const u = e.target.closest('.u'); if(u) play(+u.dataset.i); };
+
+const sheet = open => { $('#sheet').hidden = $('#veil').hidden = !open; };
+document.querySelectorAll('.more').forEach(b => b.onclick = () => sheet(true));
+$('#close').onclick = $('#veil').onclick = () => sheet(false);
+$('#r2').oninput = e => { S.rate = +e.target.value; ui(); counts(); };
+$('#pitch').oninput = e => { S.pitch = +e.target.value; ui(); };
+$('#r2').onchange = $('#pitch').onchange = () => { if(playing) speak(idx); };
+$('#size').oninput = e => { S.size = +e.target.value; ui(); };
+$('#theme').onchange = e => { S.theme = e.target.value; ui(); };
+$('#scroll').onchange = e => { S.scroll = e.target.checked; ui(); };
+$('#voice').onchange = e => { S.voice = e.target.value; ui(); if(playing) speak(idx); };
+$('#sleep').onchange = e => { clearTimeout(sleepT); const m = +e.target.value; if(m) sleepT = setTimeout(() => { pause(); $('#sleep').value = '0'; }, m * 60000); };
+
+const host = location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] : '';
+$('#repo').value = cfg.repo || (host ? host + '/read-aloud-sync' : ''); $('#token').value = cfg.token;
+$('#connect').onclick = async () => {
+  cfg = {repo:$('#repo').value.trim(), token:$('#token').value.trim()};
+  store.set('reader.sync', cfg);
+  $('#cstat').textContent = 'Checking…';
+  try {
+    await api('');
+    $('#cstat').textContent = cfg.token ? 'Connected.' : 'Connected for reading only.';
+    pull(false);
+  } catch(e){ $('#cstat').textContent = 'Couldn’t connect: ' + e.message + '.'; }
+};
+
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState !== 'visible') return;
+  if(playing) keepAwake(); else if(!$('#edit').hidden) pull(false);
+});
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape') return sheet(false);
+  if($('#read').hidden || !$('#sheet').hidden || /INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName)) return;
+  const act = {Space:toggle, ArrowRight:() => go(idx + 1), ArrowLeft:() => go(idx - 1), ArrowUp:() => setRate(S.rate + 0.25), ArrowDown:() => setRate(S.rate - 0.25)}[e.code];
+  if(act){ e.preventDefault(); act(); }
+});
+if('mediaSession' in navigator){
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({title:'Read Aloud'});
+    navigator.mediaSession.setActionHandler('play', () => play());
+    navigator.mediaSession.setActionHandler('pause', pause);
+    navigator.mediaSession.setActionHandler('nexttrack', () => go(idx + 1));
+    navigator.mediaSession.setActionHandler('previoustrack', () => go(idx - 1));
+  } catch(e){}
+}
+ui();
+pull(false);
+})();
+</script>
+</body>
+</html>
